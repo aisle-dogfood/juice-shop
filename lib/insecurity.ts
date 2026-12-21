@@ -214,12 +214,10 @@ export const updateAuthenticatedUsers =
   () => (req: Request, res: Response, next: NextFunction) => {
     const token = req.cookies.token || utils.jwtFrom(req);
     if (token) {
-      jwt.verify(token, publicKey, (err: Error | null, decoded: any) => {
-        if (err === null) {
-          if (authenticatedUsers.get(token) === undefined) {
-            authenticatedUsers.put(token, decoded);
-            res.cookie("token", token);
-          }
+      jwt.verify(token, publicKey, (err: Error | null) => {
+        // A valid JWT alone must not recreate server-side authentication state.
+        if (err === null && authenticatedUsers.get(token) !== undefined) {
+          res.cookie("token", token);
         }
       });
     }

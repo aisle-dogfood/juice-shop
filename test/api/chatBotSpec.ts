@@ -9,6 +9,7 @@ import config from 'config'
 import { initializeChatbot, bot } from '../../routes/chatbot'
 import fs from 'node:fs/promises'
 import * as utils from '../../lib/utils'
+import * as security from '../../lib/insecurity'
 
 const URL = 'http://localhost:3000'
 const REST_URL = `${URL}/rest/`
@@ -241,6 +242,38 @@ describe('/chatbot', () => {
         })
         .expect('status', 401)
         .expect('json', 'error', 'Unauthenticated user')
+    })
+
+    it('rejects a valid JWT that is not an authenticated session', async () => {
+      const email = `chatbot-forged-token-${Date.now()}@${config.get<string>('application.domain')}`
+      const { json } = await frisby.post(API_URL + '/Users', {
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: {
+          email,
+          password: 'testtesttest'
+        }
+      }).expect('status', 201).promise()
+
+      const token = security.authorize({
+        data: { id: json.data.id },
+        nonce: Date.now()
+      })
+
+      await frisby.post(REST_URL + '/chatbot/respond', {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: {
+          action: 'setname',
+          query: 'attacker-controlled-name'
+        }
+      })
+        .expect('status', 401)
+        .expect('json', 'error', 'Unauthenticated user')
+        .promise()
     })
 
     it('Returns proper response for custom callbacks', async () => {

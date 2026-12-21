@@ -229,7 +229,14 @@ export function process () {
     if (req.body.action === 'query') {
       await processQuery(user, req, res, next)
     } else if (req.body.action === 'setname') {
-      await setUserName(user, req, res)
+      const authenticatedUser = security.authenticatedUsers.get(token)
+      if (!authenticatedUser) {
+        res.status(401).json({
+          error: 'Unauthenticated user'
+        })
+        return
+      }
+      await setUserName(authenticatedUser.data, req, res)
     }
   }
 }
